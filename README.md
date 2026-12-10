@@ -84,14 +84,65 @@ versus x for our own encoder — **not a quality score**. See the WIP note below
 
 ---
 
+## Playback in the browser
+
+Both example SVGs ship with a **self-contained player**: open the file in Chrome
+and press the play button. No server, no network, no external assets.
+
+```bash
+open -a "Google Chrome" examples/music.svg      # or just double-click the file
+```
+
+The player is **ours**, written for this repo by transcribing
+`codeaudio/core.py`. It is **not** the official Qwen-SVG player, and no code was
+copied from it — the official repository has no licence, so its code is not
+vendored here. It performs the same steps as the Python decoder: sine-window
+MDCT synthesis with 50 % overlap-add, q9 square-law dequantisation, the
+per-16-frame gain (including per-row `gainOffsetDb`), the 11-band noise
+envelope driven by the same xorshift32 seed, and the 0.99 peak limit.
+
+The inverse MDCT uses a 2N-point FFT instead of the O(N²) basis matrix, so the
+15 s stereo example (235 frames × 2 channels) decodes in about **85 ms** in
+Chrome — far inside a 2 s budget.
+
+Add the player to your own encodes with:
+
+```bash
+python -m codeaudio encode in.wav out.svg --topk 48 --player
+```
+
+### Verified, not assumed
+
+In headless Chrome the inline decoder reproduces the Python decoder sample for
+sample:
+
+| file | samples | channels | js decode | corr | max abs diff |
+|---|---|---|---|---|---|
+| `examples/music.svg` | 240,000 | 2 (L / R) | 83 ms | 1.000000000 (both) | 3.0e-8 |
+| `examples/speech.svg` | 160,000 | 1 | 31 ms | 1.000000000 | 3.0e-8 |
+
+The residual is float32 rounding — the browser keeps PCM as `Float32Array`,
+the Python path is float64. The same check on the **official demo payload**
+(`hop=512`, per-row gain offsets, track inside its CDATA container) also gives
+correlation 1.000000000 against the Python decoder.
+
+Clicking the button in headless Chrome moves the progress bar from `0:00` to
+`0:02` in two seconds, so the decoded `AudioBuffer` (one channel per track,
+played through a single two-channel source) really is being played.
+
+For scripted checks, append `?dump=1` to the URL: the player decodes at once and
+publishes the PCM as base64 inside `<desc id="codeaudio-dump">`.
+
+---
+
 ## Stereo
 
 The official format stores **one sample stream per file** — the `<audio>`
 element carries `rate` and `samples` and has no channel field, and every
 official sample we have is mono — so it defines no stereo or joint-stereo
 representation. This repo handles stereo by encoding **left and right as two
-fully independent payloads** and
-writing them as two `<audio>` tracks inside the same SVG, tagged
+fully independent payloads** and writing them as two `<audio>` tracks inside
+the same SVG, tagged
 `channel="L"` / `channel="R"`. `decode` decodes each track separately and
 interleaves the two waveforms into a two-channel wav.
 
@@ -211,6 +262,14 @@ ys = ca.decode(ca.parse_svg("stereo.svg"))         # (n, 2), decoded separately
 * **Stereo is two independent mono payloads** (see the Stereo section) — no
   joint stereo exists in this format, and that is our container convention,
   not an official feature.
+* **The browser player is ours, not the official one.** It decodes the payload
+  and plays it through Web Audio; it does not reproduce the official demo's
+  artwork or controls. Its decoding is verified against our Python decoder, not
+  against the official player on hand-edited files.
+* **Rewriting a payload re-quantises each band envelope** to 24 uniform knots.
+  Our own encodes are written that way from the start, but re-encoding an
+  official sample drifts slightly from the original (corr 0.9943 on the
+  official demo) — an encoder-side choice, not a decoder error.
 * The demo assets shipped by the official project are **not** included
   (see the licence note at the top); `examples/` holds our own CC-licensed
   examples instead.
@@ -228,7 +287,8 @@ codeaudio/svgio.py     SVG / JSON payload serialisation           (~206 lines)
 codeaudio/metrics.py   alignment, correlation, SNR                (~40 lines)
 codeaudio/io.py        wav read / write / resample                (~50 lines)
 codeaudio/__main__.py  encode / decode / eval CLI                 (~113 lines)
-tests/test_roundtrip.py  self-test                                (~139 lines)
+codeaudio/player.js    inline browser player (Web Audio)          (~453 lines)
+tests/test_roundtrip.py  self-test                                (~162 lines)
 examples/               15 s stereo music + 10 s mono speech + check_examples.py
 ATTRIBUTION.md          licences of the example assets
 ```

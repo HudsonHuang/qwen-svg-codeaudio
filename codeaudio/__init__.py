@@ -19,7 +19,7 @@ from .svgio import parse_svg, write_svg, to_json, from_json
 from .metrics import align
 from .io import read_wav, write_wav, resample
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["MDCT", "Q_LEVELS", "GAIN_SPAN", "N_KNOTS", "NOISE_SEED", "PEAK_LIMIT",
            "BAND_EDGES_HZ", "HOPS", "RATES", "band_edges_bins", "sparsify",
            "block_gains", "quantise", "dequantise", "band_envelopes",

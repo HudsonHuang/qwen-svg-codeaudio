@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import xml.etree.ElementTree as ET
 
@@ -26,6 +27,8 @@ from .core import Q_LEVELS, band_edges_bins, GAIN_SPAN, N_KNOTS
 NS = "urn:audio-mdct"
 PROFILE_RE = re.compile(r"^mdct-r(?:16000|24000)-h(\d+)-q9-legacybg$")
 CHANNELS = {1: (None,), 2: ("L", "R")}
+PLAYER_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "player.js")
+FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 
 # ---------------------------------------------------------------- parse
@@ -129,7 +132,8 @@ def _track_markup(p: dict, channel: str | None) -> str:
             bins = _runs(Q[t])
             if not bins:
                 continue
-            rows.append(f'<cosine at="{_sec(t, hop, rate)}s" gainOffsetDb="0" bins="{bins}"/>')
+            off = int(round(float(gains[t]))) - base      # official files vary per row
+            rows.append(f'<cosine at="{_sec(t, hop, rate)}s" gainOffsetDb="{off}" bins="{bins}"/>')
         rows.append("</g>")
         sections.append("".join(rows))
 
@@ -158,8 +162,45 @@ def _track_markup(p: dict, channel: str | None) -> str:
             f"</audio>")
 
 
-def write_svg(p, path: str, title: str = "codeaudio") -> None:
-    """Write one payload (mono) or a list of two (stereo: left, right)."""
+def _mmss(sec: float) -> str:
+    s = int(math.floor(max(0.0, sec)))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def _player_markup(tracks: list) -> str:
+    """Static chrome of the player: a card, a play button, a progress bar.
+
+    Only SVG primitives, no external fonts or assets.  player.js wires it up.
+    """
+    head = tracks[0]
+    dur = head["length"] / head["rate"]
+    layout = "stereo" if len(tracks) == 2 else "mono"
+    label = f"CodeAudio | {layout} | {dur:.3f} s | {head['rate']} Hz"
+    return (
+        '<rect x="0.5" y="0.5" width="419" height="95" rx="14" '
+        'fill="#0b1220" stroke="#223047"/>'
+        f'<text x="20" y="29" font-family="{FONT}" font-size="12" '
+        f'fill="#8aa0b8">{label}</text>'
+        '<g id="cc-play" style="cursor:pointer">'
+        '<circle cx="40" cy="62" r="19" fill="#2dd4bf"/>'
+        '<path id="cc-icon-play" d="M34 52 L34 72 L50 62 Z" fill="#0b1220"/>'
+        '<g id="cc-icon-pause" style="display:none">'
+        '<rect x="33" y="52" width="5" height="20" rx="1" fill="#0b1220"/>'
+        '<rect x="42" y="52" width="5" height="20" rx="1" fill="#0b1220"/>'
+        "</g></g>"
+        '<rect x="72" y="58" width="280" height="8" rx="4" fill="#1b2637"/>'
+        '<rect id="cc-progress" x="72" y="58" width="0" height="8" rx="4" fill="#2dd4bf"/>'
+        f'<text id="cc-time" x="404" y="66" text-anchor="end" font-family="{FONT}" '
+        f'font-size="11" fill="#8aa0b8">0:00 / {_mmss(dur)}</text>'
+    )
+
+
+def write_svg(p, path: str, title: str = "codeaudio", player: bool = False) -> None:
+    """Write one payload (mono) or a list of two (stereo: left, right).
+
+    With ``player=True`` the self-contained browser player (player.js) is
+    embedded in the SVG, so the file plays when opened in a browser.
+    """
     tracks = list(p) if isinstance(p, (list, tuple)) else [p]
     if len(tracks) not in CHANNELS:
         raise ValueError("only mono or stereo payloads are supported")
@@ -168,8 +209,18 @@ def write_svg(p, path: str, title: str = "codeaudio") -> None:
         if (t["rate"], t["hop"], t["length"]) != (first["rate"], first["hop"], first["length"]):
             raise ValueError("stereo tracks must share rate, hop and length")
     body = "".join(_track_markup(t, ch) for t, ch in zip(tracks, CHANNELS[len(tracks)]))
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" id="{title}">'
-           f'<metadata>{body}</metadata></svg>')
+    if player:
+        js = open(PLAYER_JS, encoding="utf-8").read()
+        if "]]>" in js:
+            raise ValueError("player.js must not contain ']]>' (embedded in CDATA)")
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="420" height="96" '
+               f'viewBox="0 0 420 96" id="{title}" data-codeaudio-player="1">'
+               f"<metadata>{body}</metadata>{_player_markup(tracks)}"
+               '<script type="text/javascript"><![CDATA[\n' + js + '\n]]></script>'
+               f"</svg>")
+    else:
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" id="{title}">'
+               f"<metadata>{body}</metadata></svg>")
     open(path, "w", encoding="utf-8").write(svg)
 
 

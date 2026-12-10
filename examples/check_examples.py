@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify every example: the SVG must decode to non-empty audio of the expected
-layout, and where the source wav is present the decoded audio must match it.
+layout, ships a self-contained browser player, and where the source wav is
+present the decoded audio must match it.
 
     python examples/check_examples.py
 """
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import sys
 
 import numpy as np
@@ -18,12 +20,38 @@ import codeaudio as ca  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIN_CORR = 0.90
+PLAYER_RE = re.compile(r'<script type="text/javascript">\s*<!\[CDATA\[(.*?)\]\]></script>',
+                       re.S)
 
 # Every SVG in this directory must appear here, with the layout it must produce.
 EXAMPLES = {
-    "music": dict(svg="music.svg", wav="music_16k_stereo.wav", channels=2, seconds=15.0),
-    "speech": dict(svg="speech.svg", wav="speech.wav", channels=1, seconds=10.0),
+    "music": dict(svg="music.svg", wav="music_16k_stereo.wav", channels=2,
+                  seconds=15.0, player=True),
+    "speech": dict(svg="speech.svg", wav="speech.wav", channels=1,
+                   seconds=10.0, player=True),
 }
+
+
+def player_problems(path: str, wanted: bool) -> list[str]:
+    """The example must play from file:// with no network and no vendored deps."""
+    if not wanted:
+        return []
+    text = open(path, encoding="utf-8").read()
+    problems = []
+    if 'data-codeaudio-player="1"' not in text:
+        problems.append("missing data-codeaudio-player marker")
+    if re.search(r"<script[^>]*\bsrc\s*=", text):
+        problems.append("external script src")
+    m = PLAYER_RE.search(text)
+    if not m:
+        return problems + ["no inline player script"]
+    body = m.group(1).replace('"http://www.w3.org/2000/svg"', "")   # XML namespace
+    if "http://" in body or "https://" in body:
+        problems.append("player references a URL")
+    for token in ("XMLHttpRequest", "fetch(", "import("):
+        if token in body:
+            problems.append(f"player uses {token.rstrip('(')}")
+    return problems
 
 
 def main() -> int:
@@ -35,7 +63,8 @@ def main() -> int:
 
     failed = 0
     for name, spec in EXAMPLES.items():
-        p = ca.parse_svg(os.path.join(HERE, spec["svg"]))
+        svg_path = os.path.join(HERE, spec["svg"])
+        p = ca.parse_svg(svg_path)
         tracks = p if isinstance(p, list) else [p]
         head = tracks[0]
         y = ca.decode(p)
@@ -52,6 +81,13 @@ def main() -> int:
         if not ok:
             failed += 1
             continue
+
+        problems = player_problems(svg_path, spec.get("player", False))
+        if problems:
+            print(f"  player: {', '.join(problems)}  -> FAIL")
+            failed += 1
+        else:
+            print("  player: inline, self-contained  -> OK")
 
         wav = os.path.join(HERE, spec["wav"])
         if not os.path.exists(wav):

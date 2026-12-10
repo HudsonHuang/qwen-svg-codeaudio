@@ -109,12 +109,34 @@ def test_stereo_roundtrip():
         pass
 
 
+def test_player_svg_is_still_parseable():
+    """Embedding the browser player must not disturb the payload itself."""
+    x = tone()
+    p = ca.make_payload(x, hop=1024, rate=RATE, topk=64)
+    d = tmpdir()
+    f = os.path.join(d, "player.svg")
+    ca.write_svg(p, f, player=True)
+    text = open(f, encoding="utf-8").read()
+    assert 'data-codeaudio-player="1"' in text, "player marker missing"
+    assert "CDATA" in text and "<script" in text, "player script not embedded"
+    q = ca.parse_svg(f)
+    assert not isinstance(q, list), "a mono player SVG must still parse as one payload"
+    assert np.array_equal(ca.decode(p), ca.decode(q)), \
+        "the embedded player changed the decoded audio"
+    os.remove(f)
+    try:
+        os.rmdir(d)
+    except OSError:
+        pass
+
+
 def test_repo_has_no_scaffolding():
     """Guard against experiment scripts or cached artefacts sneaking in."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     allowed = {
         "codeaudio/__init__.py", "codeaudio/__main__.py", "codeaudio/core.py",
         "codeaudio/svgio.py", "codeaudio/metrics.py", "codeaudio/io.py",
+        "codeaudio/player.js",
         "tests/test_roundtrip.py", "README.md", "PUBLISH.md", "LICENSE",
         "requirements.txt", ".gitignore", "ATTRIBUTION.md",
     }
@@ -133,6 +155,7 @@ def test_repo_has_no_scaffolding():
 if __name__ == "__main__":
     for fn in (test_perfect_reconstruction, test_quantised_roundtrip,
                test_svg_roundtrip, test_stereo_roundtrip,
+               test_player_svg_is_still_parseable,
                test_repo_has_no_scaffolding):
         fn()
         print(f"PASS {fn.__name__}")

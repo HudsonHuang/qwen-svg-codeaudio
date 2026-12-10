@@ -30,7 +30,7 @@ def _cmd_encode(a) -> int:
                              noise_gain=a.noise_gain, with_bands=not a.no_bands)
                 for t in tracks]
     p = payloads[0] if len(payloads) == 1 else payloads
-    write_svg(p, a.output)
+    write_svg(p, a.output, player=a.player)
     if a.json:
         open(a.json, "w", encoding="utf-8").write(to_json(p))
     nz = sum(int(np.count_nonzero(c["Q"])) for c in (p if isinstance(p, list) else [p]))
@@ -95,6 +95,8 @@ def main(argv=None) -> int:
                    help="gain of the band-noise layer (official: 0.5)")
     e.add_argument("--no-bands", action="store_true", help="disable the noise layer")
     e.add_argument("--json", default=None, help="also write the payload as JSON")
+    e.add_argument("--player", action="store_true",
+                   help="embed the self-contained browser player into the SVG")
     e.set_defaults(func=_cmd_encode)
 
     d = sub.add_parser("decode", help="SVG or JSON payload -> wav")
