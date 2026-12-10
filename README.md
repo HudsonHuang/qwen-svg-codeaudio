@@ -101,7 +101,7 @@ We checked this against a real official sample rather than assuming:
 **CLI**
 
 ```bash
-# wav -> playable SVG (topk = coefficients kept per frame)
+# wav -> SVG payload (exactly the format the official player expects)
 python -m codeaudio encode in.wav out.svg --topk 22
 
 # SVG -> wav
@@ -124,7 +124,7 @@ x, sr = ca.read_wav("in.wav")                 # mono float64
 x = ca.resample(x, sr, 16000)
 payload = ca.make_payload(x, hop=1024, topk=22)   # encoder
 y = ca.decode(payload)                            # official playback path
-ca.write_svg(payload, "out.svg")                  # browser-playable
+ca.write_svg(payload, "out.svg")                  # same payload the official player reads
 
 p2 = ca.parse_svg("out.svg")                      # parse a file back
 lag, corr, gain, snr = ca.align(y, ca.decode(p2)) # 0 lag, corr 1.0
@@ -137,6 +137,9 @@ lag, corr, gain, snr = ca.align(y, ca.decode(p2)) # 0 lag, corr 1.0
 * **16 kHz** sample rate; the effective band is **0–8 kHz**. Nothing above 8 kHz
   exists in this format — a decoder cannot recover it, only invent it.
 * **No neural post-processing** anywhere in this repository.
+* The SVG we emit contains the payload only. It plays with the *official* player
+  (the demo SVGs embed that JavaScript); this repo does not vendor the official
+  player code, so use `python -m codeaudio decode` to listen to our output.
 * **The official encoder and model weights were never released.** The encoder
   here (top-K selection, per-block gain, residual band envelope) is our own,
   documented choice; only the decoder side is pinned by the official runtime.

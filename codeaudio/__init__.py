@@ -6,7 +6,7 @@ with a low-level noise envelope filling the bins that were dropped.
     >>> import codeaudio as ca
     >>> payload = ca.make_payload(x, topk=22)     # x: mono float waveform
     >>> y = ca.decode(payload)                    # official playback path
-    >>> ca.write_svg(payload, "out.svg")          # playable in a browser
+    >>> ca.write_svg(payload, "out.svg")          # the payload the official player reads
 
 Reference: https://github.com/QwenLM/Qwen-SVG
 """
