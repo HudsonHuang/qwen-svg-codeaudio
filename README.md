@@ -11,8 +11,8 @@ introduced in **Qwen-SVG**. Not affiliated with or endorsed by the Qwen team.
 
 **Reimplemented examples**
 
-- Speech, mono 10 s — [listen](examples/speech.wav) · [SVG](examples/speech.svg)
-- Music, stereo 15 s — [listen](examples/music_16k_stereo.wav) · [SVG](examples/music.svg)
+- Speech, mono 10 s — [source](examples/speech.wav) · [SVG](examples/speech.svg)
+- Music, stereo 15 s — [source](examples/music_16k_stereo.wav) · [SVG](examples/music.svg)
 
 ## What it is
 
