@@ -6,8 +6,19 @@ maintained by the Qwen team.
 
 > Official project: <https://github.com/QwenLM/Qwen-SVG>
 > Official assets (demo SVG / MP3, technical report) are **not** redistributed
-> here. Get them from the link above. All rights to those assets belong to the
-> Qwen team.
+> here. All rights to those assets belong to the Qwen team.
+
+The two official demo files this reimplementation was validated against, linked
+directly so you do not have to hunt for them:
+
+* **蜡笔小新 (Crayon Shin-chan) — encoded SVG:**
+  <https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.svg?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425778&Signature=HG9Ke4drNmB0MXMUgFrHx368WFI%3D>
+* **蜡笔小新 — the MP3 the Qwen team decoded it to:**
+  <https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.mp3?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425779&Signature=Jtdjvecn7KtlwJEdgrn%2B3JcicWY%3D>
+
+These are the exact two files behind the 0.9986 correlation number below. They
+are hosted by the Qwen team and the links are time-signed, so they may rotate —
+the canonical list lives in the official README.
 
 CodeAudio stores audio as **MDCT coefficients written as readable code**:
 per frame, a few frequency bins with small signed integer weights, plus a coarse
