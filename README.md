@@ -1,7 +1,8 @@
 # codeaudio
 
-A compact, dependency-light reimplementation of **CodeAudio**, the audio
-representation introduced in **Qwen-SVG**.
+An **unofficial** reimplementation of **CodeAudio**, the audio representation
+introduced in **Qwen-SVG**. This project is not affiliated with, endorsed by, or
+maintained by the Qwen team.
 
 > Official project: <https://github.com/QwenLM/Qwen-SVG>
 > Official assets (demo SVG / MP3, technical report) are **not** redistributed
@@ -245,17 +246,22 @@ ys = ca.decode(ca.parse_svg("stereo.svg"))         # (n, 2), decoded separately
 
 ---
 
+## Benchmark
+
+WIP — results will be added once finalised.
+
+---
+
 ## Limitations
 
 * **16 kHz** sample rate; the effective band is **0–8 kHz**. Nothing above 8 kHz
   exists in this format — a decoder cannot recover it, only invent it.
 * **No neural post-processing** anywhere in this repository.
-* The SVG we emit contains the payload only. For a mono file it is exactly what
-  the *official* player reads (the demo SVGs embed that JavaScript); this repo
-  does not vendor the official player code, so use `python -m codeaudio decode`
-  to listen to our output. For a stereo file the second track and the `channel`
-  attribute are our extension, not something the official player is known to
-  accept.
+* Our SVGs **embed a player we wrote**, so they play when opened in a browser.
+  For a mono file the payload is exactly what the *official* player reads (the
+  demo SVGs embed that project's JavaScript); we do not vendor the official
+  player code. For a stereo file the second track and the `channel` attribute
+  are our extension, not something the official player is known to accept.
 * **The official encoder and model weights were never released.** The encoder
   here (top-K selection, per-block gain, residual band envelope) is our own,
   documented choice; only the decoder side is pinned by the official runtime.
