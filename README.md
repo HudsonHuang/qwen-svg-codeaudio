@@ -3,13 +3,16 @@
 An **unofficial** reimplementation of **CodeAudio**, the audio representation
 introduced in **Qwen-SVG**. Not affiliated with or endorsed by the Qwen team.
 
-* Official project: <https://github.com/QwenLM/Qwen-SVG>
-* Official demo SVG: <https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.svg?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425778&Signature=HG9Ke4drNmB0MXMUgFrHx368WFI%3D>
-* Official demo MP3: <https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.mp3?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425779&Signature=Jtdjvecn7KtlwJEdgrn%2B3JcicWY%3D>
+**Official**
 
-Those two files are what the accuracy number below was measured on. They are
-hosted by the Qwen team, the links are time-signed, and the assets are not
-redistributed here.
+- Repository — [QwenLM/Qwen-SVG](https://github.com/QwenLM/Qwen-SVG)
+- Demo — [蜡笔小新 (Crayon Shin-chan) encoded SVG](https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.svg?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425778&Signature=HG9Ke4drNmB0MXMUgFrHx368WFI%3D) ·
+  [the MP3 they decoded it to](https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.mp3?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425779&Signature=Jtdjvecn7KtlwJEdgrn%2B3JcicWY%3D)
+
+**Our own examples**
+
+- Speech, mono 10 s — [listen](examples/speech.wav) · [SVG](examples/speech.svg)
+- Music, stereo 15 s — [listen](examples/music_16k_stereo.wav) · [SVG](examples/music.svg)
 
 ## What it is
 
@@ -108,7 +111,8 @@ WIP.
 * **The stereo container is ours**, not something the official runtime defines.
 * **The browser player is ours** — verified against our Python decoder, not
   against the official player on hand-edited files.
-* Official demo assets are linked, not redistributed.
+* Official demo assets are linked, not redistributed. Those links are time-signed
+  and may rotate; the canonical list lives in the official README.
 
 ## Licence
 
