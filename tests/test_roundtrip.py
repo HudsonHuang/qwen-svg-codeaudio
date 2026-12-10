@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test: synthesise a tone, encode, decode, and check the round trip.
+"""Self-test: synthesise tones, encode, decode, and check the round trips.
 
 Run either way:
     python tests/test_roundtrip.py
@@ -33,6 +33,12 @@ def snr_db(ref, est):
     return 10 * np.log10((ref[:n] ** 2).sum() / ((e ** 2).sum() + 1e-30))
 
 
+def tmpdir():
+    d = os.path.join(os.path.dirname(__file__), "_tmp")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
 def test_perfect_reconstruction():
     """All coefficients, no quantisation: only the transform is in the path."""
     m = ca.MDCT(1024, RATE)
@@ -53,17 +59,49 @@ def test_quantised_roundtrip():
     print(f"  quantised tone round trip: {s:.2f} dB")
 
 
-def test_svg_roundtrip(tmp_path=None):
+def test_svg_roundtrip():
     """encode -> SVG -> parse -> decode must be bit-identical to the in-memory path."""
     x = tone()
     p = ca.make_payload(x, hop=1024, rate=RATE, topk=64)
-    d = tmp_path or os.path.join(os.path.dirname(__file__), "_tmp")
-    os.makedirs(d, exist_ok=True)
+    d = tmpdir()
     f = os.path.join(d, "t.svg")
     ca.write_svg(p, f)
     q = ca.parse_svg(f)
+    assert not isinstance(q, list), "a mono SVG must parse back to one payload"
     a, b = ca.decode(p), ca.decode(q)
     assert np.array_equal(a, b), "SVG round trip changed the decoded audio"
+    os.remove(f)
+    try:
+        os.rmdir(d)
+    except OSError:
+        pass
+
+
+def test_stereo_roundtrip():
+    """Stereo is two independent payloads: one track per channel, never joint
+    stereo, and each channel survives the SVG round trip untouched."""
+    left = tone()
+    right = tone(freqs=(330.0, 660.0, 990.0), seed=1)
+    xs = np.stack([left, right], axis=1)
+    ps = [ca.make_payload(xs[:, c], hop=1024, rate=RATE, topk=64) for c in range(2)]
+    d = tmpdir()
+    f = os.path.join(d, "stereo.svg")
+    ca.write_svg(ps, f)
+    q = ca.parse_svg(f)
+    assert isinstance(q, list) and len(q) == 2, \
+        "a stereo SVG must hold one payload per channel"
+    assert [t.get("channel") for t in q] == ["L", "R"], \
+        "tracks must be tagged L then R"
+    both = ca.decode(q)
+    assert both.shape == (len(left), 2), both.shape
+    for c in range(2):
+        assert np.array_equal(both[:, c], ca.decode(ps[c])), \
+            f"SVG round trip changed channel {c}"
+    assert not np.array_equal(both[:, 0], both[:, 1]), \
+        "the two channels must stay different signals"
+    j = ca.from_json(ca.to_json(ps))
+    assert isinstance(j, list) and np.array_equal(ca.decode(j), both), \
+        "stereo JSON round trip changed the decoded audio"
     os.remove(f)
     try:
         os.rmdir(d)
@@ -94,7 +132,8 @@ def test_repo_has_no_scaffolding():
 
 if __name__ == "__main__":
     for fn in (test_perfect_reconstruction, test_quantised_roundtrip,
-               test_svg_roundtrip, test_repo_has_no_scaffolding):
+               test_svg_roundtrip, test_stereo_roundtrip,
+               test_repo_has_no_scaffolding):
         fn()
         print(f"PASS {fn.__name__}")
     print("\nall self-tests passed")

@@ -176,9 +176,15 @@ def make_payload(x: np.ndarray, hop: int = 1024, rate: int = 16000, topk: int = 
 
 
 # ---------------------------------------------------------------- decoder
-def decode(p: dict) -> np.ndarray:
+def decode(p) -> np.ndarray:
     """Official playback path.  `p` is the dict produced by :func:`make_payload`
-    or by :func:`codeaudio.svgio.parse_svg`."""
+    or by :func:`codeaudio.svgio.parse_svg`.
+
+    A list/tuple of payloads is decoded channel by channel and returned as
+    ``(n, channels)`` -- stereo is two independent payloads, never joint stereo.
+    """
+    if isinstance(p, (list, tuple)):
+        return np.stack([decode(c) for c in p], axis=1)
     hop, rate, n = p["hop"], p["rate"], p["length"]
     A = dequantise(np.asarray(p["Q"]), np.asarray(p["gain_db"]), p.get("q_max", Q_LEVELS))
     bands = p.get("bands")

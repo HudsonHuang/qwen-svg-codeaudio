@@ -6,6 +6,11 @@ The SVG layout mirrors the official samples byte-for-byte in structure:
         <cosine at=".." gainOffsetDb=".." bins="5:-6,-8 24:-4"/> </g> ... </g>
       <g id="stochastic-background"> <band lo=".." hi=".." knots="0s:-100 .."/></g>
     </audio>
+
+The official format has one mono track per file.  A stereo file here is simply
+two independent tracks, each one an ordinary official-shaped payload, tagged
+``channel="L"`` / ``channel="R"``.  That is our own container convention, not
+something the official player defines.
 """
 from __future__ import annotations
 
@@ -20,21 +25,24 @@ from .core import Q_LEVELS, band_edges_bins, GAIN_SPAN, N_KNOTS
 
 NS = "urn:audio-mdct"
 PROFILE_RE = re.compile(r"^mdct-r(?:16000|24000)-h(\d+)-q9-legacybg$")
+CHANNELS = {1: (None,), 2: ("L", "R")}
 
 
 # ---------------------------------------------------------------- parse
-def _track_element(svg_text: str) -> ET.Element:
-    """Accept both a plain SVG and one where the track lives in a CDATA block
-    (`<metadata id="av-export-audio">`), which some official samples use."""
+def _track_elements(svg_text: str) -> list[ET.Element]:
+    """Every `<audio>` track in the file.
+
+    Accepts both a plain SVG and one where the track lives in a CDATA block
+    (`<metadata id="av-export-audio">`), which some official samples use.
+    """
     m = re.search(r'<metadata[^>]*id="av-export-audio"[^>]*>\s*<!\[CDATA\[(.*?)\]\]>',
                   svg_text, re.S)
     inner = m.group(1) if m else svg_text
     inner = re.sub(r"<script.*?</script>", "", inner, flags=re.S)
-    return next(ET.fromstring(inner).iter(f"{{{NS}}}audio"))
+    return list(ET.fromstring(inner).iter(f"{{{NS}}}audio"))
 
 
-def parse_svg(path: str) -> dict:
-    track = _track_element(open(path, encoding="utf-8", errors="replace").read())
+def _parse_track(track: ET.Element) -> dict:
     rate = int(track.get("rate"))
     length = int(track.get("samples"))
     m = PROFILE_RE.match(track.get("profile", ""))
@@ -70,9 +78,22 @@ def parse_svg(path: str) -> dict:
                           (pair.split(":") for pair in band.get("knots").split())], dtype=float)
         bands[bi] = np.interp(np.arange(n_frames), knots[:, 0], knots[:, 1])
 
-    return dict(rate=rate, hop=hop, length=length, Q=Q, gain_db=gain_db,
-                q_max=Q_LEVELS, noise_gain=float(track.get("noiseGain")),
-                bands=bands)
+    p = dict(rate=rate, hop=hop, length=length, Q=Q, gain_db=gain_db,
+             q_max=Q_LEVELS, noise_gain=float(track.get("noiseGain")),
+             bands=bands)
+    if track.get("channel"):
+        p["channel"] = track.get("channel")
+    return p
+
+
+def parse_svg(path: str):
+    """Mono file -> one payload dict.  Multichannel file -> list of payloads
+    (left, right), matching what :func:`write_svg` accepts."""
+    tracks = _track_elements(open(path, encoding="utf-8", errors="replace").read())
+    if not tracks:
+        raise ValueError("no <audio> track in " + path)
+    out = [_parse_track(t) for t in tracks]
+    return out[0] if len(out) == 1 else out
 
 
 # ---------------------------------------------------------------- write
@@ -95,9 +116,9 @@ def _sec(i: int, hop: int, rate: int) -> str:
     return f"{i * hop / rate:.8f}".rstrip("0").rstrip(".")
 
 
-def write_svg(p: dict, path: str, title: str = "codeaudio") -> None:
+def _track_markup(p: dict, channel: str | None) -> str:
     hop, rate = p["hop"], p["rate"]
-    Q, gain_db = np.asarray(p["Q"]), np.asarray(p["gain_db"])
+    Q = np.asarray(p["Q"])
     T = Q.shape[0]
     sections = []
     gains = np.asarray(p["gain_db"], dtype=float)
@@ -128,29 +149,58 @@ def write_svg(p: dict, path: str, title: str = "codeaudio") -> None:
         bl.append(f'<band lo="{edges[bi]}" hi="{edges[bi + 1]}" knots="{knots}"/>')
 
     dur = p["length"] / rate
+    chan = f' channel="{channel}"' if channel else ""
+    return (f'<audio xmlns="{NS}" profile="mdct-r{rate}-h{hop}-q9-legacybg"{chan} '
+            f'rate="{rate}" samples="{p["length"]}" duration="{dur:.9f}s" '
+            f'noiseGain="{p.get("noise_gain", 0.5)}" peak="0.99">'
+            f'<g id="mdct-main">{"".join(sections)}</g>'
+            f'<g id="stochastic-background">{"".join(bl)}</g>'
+            f"</audio>")
+
+
+def write_svg(p, path: str, title: str = "codeaudio") -> None:
+    """Write one payload (mono) or a list of two (stereo: left, right)."""
+    tracks = list(p) if isinstance(p, (list, tuple)) else [p]
+    if len(tracks) not in CHANNELS:
+        raise ValueError("only mono or stereo payloads are supported")
+    first = tracks[0]
+    for t in tracks[1:]:
+        if (t["rate"], t["hop"], t["length"]) != (first["rate"], first["hop"], first["length"]):
+            raise ValueError("stereo tracks must share rate, hop and length")
+    body = "".join(_track_markup(t, ch) for t, ch in zip(tracks, CHANNELS[len(tracks)]))
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" id="{title}">'
-           f'<metadata><audio xmlns="{NS}" profile="mdct-r{rate}-h{hop}-q9-legacybg" '
-           f'rate="{rate}" samples="{p["length"]}" duration="{dur:.9f}s" '
-           f'noiseGain="{p.get("noise_gain", 0.5)}" peak="0.99">'
-           f'<g id="mdct-main">{"".join(sections)}</g>'
-           f'<g id="stochastic-background">{"".join(bl)}</g>'
-           f"</audio></metadata></svg>")
+           f'<metadata>{body}</metadata></svg>')
     open(path, "w", encoding="utf-8").write(svg)
 
 
-def to_json(p: dict) -> str:
-    return json.dumps(dict(rate=p["rate"], hop=p["hop"], length=p["length"],
-                           Q=np.asarray(p["Q"]).astype(int).tolist(),
-                           gain_db=[round(float(g), 4) for g in np.asarray(p["gain_db"])],
-                           q_max=p.get("q_max", Q_LEVELS),
-                           noise_gain=p.get("noise_gain", 0.5),
-                           bands=None if p.get("bands") is None
-                           else np.asarray(p["bands"]).round(2).tolist()), indent=1)
+def _json_obj(p: dict) -> dict:
+    d = dict(rate=p["rate"], hop=p["hop"], length=p["length"],
+             Q=np.asarray(p["Q"]).astype(int).tolist(),
+             gain_db=[round(float(g), 4) for g in np.asarray(p["gain_db"])],
+             q_max=p.get("q_max", Q_LEVELS),
+             noise_gain=p.get("noise_gain", 0.5),
+             bands=None if p.get("bands") is None
+             else np.asarray(p["bands"]).round(2).tolist())
+    if p.get("channel"):
+        d["channel"] = p["channel"]
+    return d
 
 
-def from_json(text: str) -> dict:
-    d = json.loads(text)
+def _from_obj(d: dict) -> dict:
     d["Q"] = np.array(d["Q"], dtype=np.int32)
     d["gain_db"] = np.array(d["gain_db"], dtype=float)
     d["bands"] = None if d["bands"] is None else np.array(d["bands"], dtype=float)
     return d
+
+
+def to_json(p) -> str:
+    if isinstance(p, (list, tuple)):
+        return json.dumps([_json_obj(c) for c in p], indent=1)
+    return json.dumps(_json_obj(p), indent=1)
+
+
+def from_json(text: str):
+    d = json.loads(text)
+    if isinstance(d, list):
+        return [_from_obj(o) for o in d]
+    return _from_obj(d)
