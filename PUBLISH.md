@@ -37,7 +37,8 @@ gh repo edit OWNER/qwen-svg-codeaudio \
 
 ## 4. Before pushing
 
-- [ ] `python tests/test_roundtrip.py` passes (4 checks)
+- [ ] `python tests/test_roundtrip.py` passes (5 checks, includes stereo)
+- [ ] `python examples/check_examples.py` prints `ALL EXAMPLES OK` (music: 2 ch / 15 s; speech: 1 ch / 10 s)
 - [ ] `git status` shows no `.wav` / `.svg` / `.json` artefacts
 - [ ] the README still says `reconstruction metrics: WIP` — do not add quality numbers
 - [ ] confirm the licence note at the top of the README (official assets are linked, not vendored)

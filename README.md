@@ -57,29 +57,55 @@ python -m codeaudio eval  official-demo.mp3.wav ours.wav
 
 ## Examples
 
-Two 10-second examples ship with the repo, each a real `encode` output (not a
+Two examples ship with the repo, each a real `encode` output (not a
 placeholder). Licences and required attribution are in [`ATTRIBUTION.md`](ATTRIBUTION.md).
 
-| example | source | files |
-|---|---|---|
-| speech | LibriTTS dev-clean `2803_154320_000001_000000`, speaker 2803 — **CC BY 4.0** | `examples/speech.wav`, `examples/speech.svg` |
-| music | “Fake Jazz Trio” by **Antti Luode** — **CC BY 3.0** (Wikimedia Commons) | `examples/music.wav`, `examples/music.svg` |
+| example | audio | encoder setting | files |
+|---|---|---|---|
+| music | **15.00 s stereo** @ 16 kHz — “Persephone” by **snowflake** (ccMixter) — **CC BY 2.5** | `--topk 96` per channel | `examples/music_16k_stereo.wav`, `examples/music.svg` |
+| speech | 10.00 s mono @ 16 kHz — LibriTTS dev-clean `2803_154320_000001_000000`, speaker 2803 — **CC BY 4.0** | `--topk 48` | `examples/speech.wav`, `examples/speech.svg` |
 
 ```bash
-# every example decodes to audio
-python -m codeaudio decode examples/speech.svg /tmp/speech_out.wav
+# every example decodes to audio; the music one comes back 15 s, 2 channels
 python -m codeaudio decode examples/music.svg  /tmp/music_out.wav
+python -m codeaudio decode examples/speech.svg /tmp/speech_out.wav
 
-# where the source wav ships too, check that our decode matches it
-python -m codeaudio eval examples/speech.wav /tmp/speech_out.wav
-python -m codeaudio eval examples/music.wav  /tmp/music_out.wav
+# where the source wav ships too, check that our decode matches it.
+# eval prints one line per channel: L and R for the music example.
+python -m codeaudio eval examples/music_16k_stereo.wav /tmp/music_out.wav
+python -m codeaudio eval examples/speech.wav          /tmp/speech_out.wav
 
-# or check all examples at once
+# or check all examples at once (layout + correlation)
 python examples/check_examples.py
 ```
 
 The `eval` numbers above are **reproduction consistency** — decode(encode(x))
 versus x for our own encoder — **not a quality score**. See the WIP note below.
+
+---
+
+## Stereo
+
+The official format stores **one sample stream per file** — the `<audio>`
+element carries `rate` and `samples` and has no channel field, and every
+official sample we have is mono — so it defines no stereo or joint-stereo
+representation. This repo handles stereo by encoding **left and right as two
+fully independent payloads** and
+writing them as two `<audio>` tracks inside the same SVG, tagged
+`channel="L"` / `channel="R"`. `decode` decodes each track separately and
+interleaves the two waveforms into a two-channel wav.
+
+What that means, stated plainly:
+
+* **The bitrate doubles, exactly.** Each channel is a complete standalone
+  CodeAudio stream (the music example keeps 96 coefficients per frame *per
+  channel*, ≈3.0 k coefficients/s in total).
+* **No mid/side, no joint coding.** The channels never share information, so a
+  stereo file costs 2× the tokens of the same content in mono.
+* The two-track container is **our** convention, not something the official
+  runtime defines. We have not verified that the official player accepts a
+  two-track file; our parser and decoder do.
+* Mono files are unchanged: one track, no `channel` attribute.
 
 ---
 
@@ -139,23 +165,31 @@ python -m codeaudio decode out.svg back.wav
 python -m codeaudio eval ref.wav back.wav
 ```
 
-`encode` accepts `--hop 512|1024`, `--rate 16000|24000`, `--topk N`,
-`--noise-gain G`, `--no-bands` (harmonic layer only, for inspection) and
-`--json out.json`.
+`encode` accepts `--hop 512|1024`, `--rate 16000|24000`, `--topk N` (per
+channel), `--noise-gain G`, `--no-bands` (harmonic layer only, for inspection)
+and `--json out.json`. A stereo input produces one payload per channel;
+`decode` turns a two-track SVG back into a stereo wav, and `eval` prints one
+line per channel.
 
 **Python**
 
 ```python
 import codeaudio as ca
 
-x, sr = ca.read_wav("in.wav")                 # mono float64
+x, sr = ca.read_wav("in.wav")                      # mono float64
 x = ca.resample(x, sr, 16000)
-payload = ca.make_payload(x, hop=1024, topk=22)   # encoder
-y = ca.decode(payload)                            # official playback path
-ca.write_svg(payload, "out.svg")                  # same payload the official player reads
+payload = ca.make_payload(x, hop=1024, topk=22)    # encoder
+y = ca.decode(payload)                             # official playback path
+ca.write_svg(payload, "out.svg")                   # same payload the official player reads
 
-p2 = ca.parse_svg("out.svg")                      # parse a file back
-lag, corr, gain, snr = ca.align(y, ca.decode(p2)) # 0 lag, corr 1.0
+p2 = ca.parse_svg("out.svg")                       # parse a file back
+lag, corr, gain, snr = ca.align(y, ca.decode(p2))  # 0 lag, corr 1.0
+
+# stereo: read both channels, encode each one independently, get (n, 2) back
+xs, sr = ca.read_wav("stereo.wav", mono=False)     # (n, 2)
+ps = [ca.make_payload(xs[:, c], hop=1024, topk=22) for c in range(2)]
+ca.write_svg(ps, "stereo.svg")                     # two tracks, L and R
+ys = ca.decode(ca.parse_svg("stereo.svg"))         # (n, 2), decoded separately
 ```
 
 ---
@@ -165,12 +199,18 @@ lag, corr, gain, snr = ca.align(y, ca.decode(p2)) # 0 lag, corr 1.0
 * **16 kHz** sample rate; the effective band is **0–8 kHz**. Nothing above 8 kHz
   exists in this format — a decoder cannot recover it, only invent it.
 * **No neural post-processing** anywhere in this repository.
-* The SVG we emit contains the payload only. It plays with the *official* player
-  (the demo SVGs embed that JavaScript); this repo does not vendor the official
-  player code, so use `python -m codeaudio decode` to listen to our output.
+* The SVG we emit contains the payload only. For a mono file it is exactly what
+  the *official* player reads (the demo SVGs embed that JavaScript); this repo
+  does not vendor the official player code, so use `python -m codeaudio decode`
+  to listen to our output. For a stereo file the second track and the `channel`
+  attribute are our extension, not something the official player is known to
+  accept.
 * **The official encoder and model weights were never released.** The encoder
   here (top-K selection, per-block gain, residual band envelope) is our own,
   documented choice; only the decoder side is pinned by the official runtime.
+* **Stereo is two independent mono payloads** (see the Stereo section) — no
+  joint stereo exists in this format, and that is our container convention,
+  not an official feature.
 * The demo assets shipped by the official project are **not** included
   (see the licence note at the top); `examples/` holds our own CC-licensed
   examples instead.
@@ -183,13 +223,13 @@ beyond the decoder-fidelity number above.
 ## Layout
 
 ```
-codeaudio/core.py      MDCT, quantiser, encoder, decoder          (~200 lines)
-codeaudio/svgio.py     SVG / JSON payload serialisation           (~156 lines)
-codeaudio/metrics.py   alignment, correlation, SNR                (~34 lines)
-codeaudio/io.py        wav read / write / resample                (~41 lines)
-codeaudio/__main__.py  encode / decode / eval CLI                 (~86 lines)
-tests/test_roundtrip.py  self-test                                (~98 lines)
-examples/               two 10 s examples + check_examples.py
+codeaudio/core.py      MDCT, quantiser, encoder, decoder          (~212 lines)
+codeaudio/svgio.py     SVG / JSON payload serialisation           (~206 lines)
+codeaudio/metrics.py   alignment, correlation, SNR                (~40 lines)
+codeaudio/io.py        wav read / write / resample                (~50 lines)
+codeaudio/__main__.py  encode / decode / eval CLI                 (~113 lines)
+tests/test_roundtrip.py  self-test                                (~139 lines)
+examples/               15 s stereo music + 10 s mono speech + check_examples.py
 ATTRIBUTION.md          licences of the example assets
 ```
 
