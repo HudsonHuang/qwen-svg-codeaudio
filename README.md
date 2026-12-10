@@ -62,7 +62,7 @@ placeholder). Licences and required attribution are in [`ATTRIBUTION.md`](ATTRIB
 
 | example | audio | encoder setting | files |
 |---|---|---|---|
-| music | **15.00 s stereo** @ 16 kHz — “Persephone” by **snowflake** (ccMixter) — **CC BY 2.5** | `--topk 96` per channel | `examples/music_16k_stereo.wav`, `examples/music.svg` |
+| music | **15.00 s stereo** @ 16 kHz — “24 Ton Elephant (ft The.Spirit.Of.Light)” by **Kaer_Trouz** (ccMixter) — **CC BY 3.0** | `--topk 96` per channel | `examples/music_16k_stereo.wav`, `examples/music.svg` |
 | speech | 10.00 s mono @ 16 kHz — LibriTTS dev-clean `2803_154320_000001_000000`, speaker 2803 — **CC BY 4.0** | `--topk 48` | `examples/speech.wav`, `examples/speech.svg` |
 
 ```bash

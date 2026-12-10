@@ -7,16 +7,16 @@ the CodeAudio encoder/decoder in this repository is original code (MIT).
 
 ## `examples/music_16k_stereo.wav` + `examples/music.svg`
 
-* **Work**: “Persephone”
-* **Author**: **snowflake**
-* **Source**: ccMixter, <https://ccmixter.org/files/snowflake/22364>
-* **Licence**: Creative Commons Attribution 2.5 Generic (CC BY 2.5)
-  <http://creativecommons.org/licenses/by/2.5/>
-* **Modifications**: a **15.00 s excerpt (60 s – 75 s of the original)**, stereo
-  kept as stereo, resampled to **16 kHz**, stored as 16-bit PCM, no other
-  processing. *Changes were made.*
+* **Work**: “24 Ton Elephant (ft The.Spirit.Of.Light)”
+* **Author**: **Kaer_Trouz**
+* **Source**: ccMixter, <https://ccmixter.org/files/Kaer_Trouz/20579>
+* **Licence**: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+  <http://creativecommons.org/licenses/by/3.0/>
+* **Modifications**: a **15.00 s excerpt (120 s – 135 s of the original)**,
+  stereo kept as stereo, resampled to **16 kHz**, stored as 16-bit PCM, no
+  other processing. *Changes were made.*
 * **`music.svg`** is a derived encoding of that audio (two independent mono
-  payloads, left and right), distributed under the same CC BY 2.5 terms.
+  payloads, left and right), distributed under the same CC BY 3.0 terms.
 
 ## `examples/speech.wav` + `examples/speech.svg`
 
