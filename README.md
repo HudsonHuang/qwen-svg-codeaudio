@@ -9,7 +9,7 @@ introduced in **Qwen-SVG**. Not affiliated with or endorsed by the Qwen team.
 - Demo — [蜡笔小新 (Crayon Shin-chan) encoded SVG](https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.svg?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425778&Signature=HG9Ke4drNmB0MXMUgFrHx368WFI%3D) ·
   [the MP3 they decoded it to](https://ofasys-vgen-shanghai.oss-cn-shanghai.aliyuncs.com/qwen-svg/tmp/shinchan-20261210T080258Z/%E8%9C%A1%E7%AC%94%E5%B0%8F%E6%96%B0.mp3?OSSAccessKeyId=LTAI5t9A9sgMbfwc31wizxYZ&Expires=1828425779&Signature=Jtdjvecn7KtlwJEdgrn%2B3JcicWY%3D)
 
-**Our own examples**
+**Reimplemented examples**
 
 - Speech, mono 10 s — [listen](examples/speech.wav) · [SVG](examples/speech.svg)
 - Music, stereo 15 s — [listen](examples/music_16k_stereo.wav) · [SVG](examples/music.svg)
