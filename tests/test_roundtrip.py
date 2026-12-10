@@ -78,8 +78,9 @@ def test_repo_has_no_scaffolding():
         "codeaudio/__init__.py", "codeaudio/__main__.py", "codeaudio/core.py",
         "codeaudio/svgio.py", "codeaudio/metrics.py", "codeaudio/io.py",
         "tests/test_roundtrip.py", "README.md", "PUBLISH.md", "LICENSE",
-        "requirements.txt", ".gitignore",
+        "requirements.txt", ".gitignore", "ATTRIBUTION.md",
     }
+    allowed_prefixes = ("examples/",)
     found = set()
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in {".git", "__pycache__", ".pytest_cache"}]
@@ -87,7 +88,7 @@ def test_repo_has_no_scaffolding():
         for fn in filenames:
             rel = os.path.relpath(os.path.join(dirpath, fn), root)
             found.add(rel.replace(os.sep, "/"))
-    extra = found - allowed
+    extra = {f for f in found - allowed if not f.startswith(allowed_prefixes)}
     assert not extra, f"unexpected files in the repo: {sorted(extra)}"
 
 

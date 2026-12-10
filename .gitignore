@@ -6,3 +6,5 @@ __pycache__/
 *.svg
 *.json
 !requirements.txt
+!examples/*.wav
+!examples/*.svg

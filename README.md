@@ -55,6 +55,34 @@ python -m codeaudio eval  official-demo.mp3.wav ours.wav
 
 ---
 
+## Examples
+
+Two 10-second examples ship with the repo, each a real `encode` output (not a
+placeholder). Licences and required attribution are in [`ATTRIBUTION.md`](ATTRIBUTION.md).
+
+| example | source | files |
+|---|---|---|
+| speech | LibriTTS dev-clean `2803_154320_000001_000000`, speaker 2803 — **CC BY 4.0** | `examples/speech.wav`, `examples/speech.svg` |
+| music | “Fake Jazz Trio” by **Antti Luode** — **CC BY 3.0** (Wikimedia Commons) | `examples/music.wav`, `examples/music.svg` |
+
+```bash
+# every example decodes to audio
+python -m codeaudio decode examples/speech.svg /tmp/speech_out.wav
+python -m codeaudio decode examples/music.svg  /tmp/music_out.wav
+
+# where the source wav ships too, check that our decode matches it
+python -m codeaudio eval examples/speech.wav /tmp/speech_out.wav
+python -m codeaudio eval examples/music.wav  /tmp/music_out.wav
+
+# or check all examples at once
+python examples/check_examples.py
+```
+
+The `eval` numbers above are **reproduction consistency** — decode(encode(x))
+versus x for our own encoder — **not a quality score**. See the WIP note below.
+
+---
+
 ## Parameters
 
 Everything the format fixes, and where each value comes from.
@@ -144,7 +172,8 @@ lag, corr, gain, snr = ca.align(y, ca.decode(p2)) # 0 lag, corr 1.0
   here (top-K selection, per-block gain, residual band envelope) is our own,
   documented choice; only the decoder side is pinned by the official runtime.
 * The demo assets shipped by the official project are **not** included
-  (see the licence note at the top). `examples/` is intentionally empty.
+  (see the licence note at the top); `examples/` holds our own CC-licensed
+  examples instead.
 
 **reconstruction metrics: WIP** — this repository publishes **no quality claims**
 beyond the decoder-fidelity number above.
@@ -160,6 +189,8 @@ codeaudio/metrics.py   alignment, correlation, SNR                (~34 lines)
 codeaudio/io.py        wav read / write / resample                (~41 lines)
 codeaudio/__main__.py  encode / decode / eval CLI                 (~86 lines)
 tests/test_roundtrip.py  self-test                                (~98 lines)
+examples/               two 10 s examples + check_examples.py
+ATTRIBUTION.md          licences of the example assets
 ```
 
 ## Topics
